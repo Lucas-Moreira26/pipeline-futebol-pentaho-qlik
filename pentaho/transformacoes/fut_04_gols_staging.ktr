@@ -1,0 +1,922 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <info>
+    <name>fut_04_gols_staging</name>
+    <description>Baixa o .txt do openfootball, separa cada gol (autor, minuto, tipo) e grava fut.stg_gol</description>
+    <extended_description>1) Baixa URL_TXT  2) JavaScript lê o arquivo linha a linha: rodada, data, jogo (placar) e as linhas de gols
+   ('Nome 10', 55'(p); Outro 90+2'' -&gt; antes do ';' = mandante, depois = visitante; (p) pênalti, (og) contra)
+3) um gol por linha  4) separa os campos  5) grava a staging fut.stg_gol (truncada a cada execução).
+Aborta se o download falhar ou se nenhum gol for lido (formato mudou?).</extended_description>
+    <trans_version/>
+    <trans_type>Normal</trans_type>
+    <directory>/transformacoes</directory>
+    <parameters>
+      <parameter>
+        <name>LIGA</name>
+        <default_value>es.1</default_value>
+        <description>Código da liga (igual ao usado no job_carga_futebol)</description>
+      </parameter>
+      <parameter>
+        <name>TEMPORADA</name>
+        <default_value>2025-26</default_value>
+        <description>Temporada (igual ao usado no job_carga_futebol)</description>
+      </parameter>
+      <parameter>
+        <name>URL_TXT</name>
+        <default_value>https://raw.githubusercontent.com/openfootball/espana/master/2025-26/1-liga.txt</default_value>
+        <description>Arquivo .txt do openfootball com os autores dos gols</description>
+      </parameter>
+    </parameters>
+    <size_rowset>10000</size_rowset>
+    <sleep_time_empty>50</sleep_time_empty>
+    <sleep_time_full>50</sleep_time_full>
+    <unique_connections>N</unique_connections>
+    <feedback_shown>Y</feedback_shown>
+    <feedback_size>50000</feedback_size>
+    <using_thread_priorities>Y</using_thread_priorities>
+    <shared_objects_file/>
+  </info>
+  <notepads>
+    <notepad>
+      <note>1) Baixa URL_TXT  2) JavaScript lê o arquivo linha a linha: rodada, data, jogo (placar) e as linhas de gols
+   ('Nome 10', 55'(p); Outro 90+2'' -&gt; antes do ';' = mandante, depois = visitante; (p) pênalti, (og) contra)
+3) um gol por linha  4) separa os campos  5) grava a staging fut.stg_gol (truncada a cada execução).
+Aborta se o download falhar ou se nenhum gol for lido (formato mudou?).</note>
+      <xloc>48</xloc>
+      <yloc>8</yloc>
+      <width>560</width>
+      <heigth>80</heigth>
+      <fontname/>
+      <fontsize>-1</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>0</fontcolorred>
+      <fontcolorgreen>0</fontcolorgreen>
+      <fontcolorblue>0</fontcolorblue>
+      <backgroundcolorred>255</backgroundcolorred>
+      <backgroundcolorgreen>205</backgroundcolorgreen>
+      <backgroundcolorblue>112</backgroundcolorblue>
+      <bordercolorred>100</bordercolorred>
+      <bordercolorgreen>100</bordercolorgreen>
+      <bordercolorblue>100</bordercolorblue>
+      <drawshadow>Y</drawshadow>
+    </notepad>
+  </notepads>
+  <order>
+    <hop>
+      <from>Gera 1 linha</from>
+      <to>Parâmetros</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Parâmetros</from>
+      <to>Baixa o .txt (HTTP GET)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Baixa o .txt (HTTP GET)</from>
+      <to>HTTP 200?</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>HTTP 200?</from>
+      <to>Separa os gols (JavaScript)</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>HTTP 200?</from>
+      <to>Aborta: falha no download</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Separa os gols (JavaScript)</from>
+      <to>Leu algum gol?</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Leu algum gol?</from>
+      <to>Um gol por linha</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Leu algum gol?</from>
+      <to>Aborta: nenhum gol lido</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Um gol por linha</from>
+      <to>Separa os campos</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Separa os campos</from>
+      <to>Grava staging</to>
+      <enabled>Y</enabled>
+    </hop>
+  </order>
+  <step>
+    <name>Gera 1 linha</name>
+    <type>RowGenerator</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+    </fields>
+    <limit>1</limit>
+    <never_ending>N</never_ending>
+    <interval_in_ms>5000</interval_in_ms>
+    <row_time_field>now</row_time_field>
+    <last_time_field>FiveSecondsAgo</last_time_field>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>64</xloc>
+      <yloc>144</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Parâmetros</name>
+    <type>GetVariable</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+      <field>
+        <name>url</name>
+        <variable>${URL_TXT}</variable>
+        <type>String</type>
+        <format/>
+        <currency/>
+        <decimal/>
+        <group/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <trim_type>none</trim_type>
+      </field>
+      <field>
+        <name>LIGA</name>
+        <variable>${LIGA}</variable>
+        <type>String</type>
+        <format/>
+        <currency/>
+        <decimal/>
+        <group/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <trim_type>none</trim_type>
+      </field>
+      <field>
+        <name>TEMPORADA</name>
+        <variable>${TEMPORADA}</variable>
+        <type>String</type>
+        <format/>
+        <currency/>
+        <decimal/>
+        <group/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <trim_type>none</trim_type>
+      </field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>176</xloc>
+      <yloc>144</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Baixa o .txt (HTTP GET)</name>
+    <type>Rest</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <applicationType>TEXT PLAIN</applicationType>
+    <method>GET</method>
+    <url/>
+    <urlInField>Y</urlInField>
+    <dynamicMethod>N</dynamicMethod>
+    <methodFieldName/>
+    <urlField>url</urlField>
+    <bodyField/>
+    <httpLogin/>
+    <httpPassword>Encrypted </httpPassword>
+    <proxyHost/>
+    <proxyPort/>
+    <preemptive>N</preemptive>
+    <trustStoreFile/>
+    <trustStorePassword>Encrypted </trustStorePassword>
+    <headers>
+      </headers>
+    <parameters>
+      </parameters>
+    <matrixParameters>
+      </matrixParameters>
+    <result>
+      <name>texto</name>
+      <code>http_status</code>
+      <response_time/>
+      <response_header/>
+    </result>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>288</xloc>
+      <yloc>144</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>HTTP 200?</name>
+    <type>FilterRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <send_true_to>Separa os gols (JavaScript)</send_true_to>
+    <send_false_to>Aborta: falha no download</send_false_to>
+    <compare>
+      <condition>
+        <negated>N</negated>
+        <leftvalue>http_status</leftvalue>
+        <function>=</function>
+        <rightvalue/>
+        <value>
+          <name>constant</name>
+          <type>Integer</type>
+          <text>200</text>
+          <length>-1</length>
+          <precision>0</precision>
+          <isnull>N</isnull>
+          <mask>####0;-####0</mask>
+        </value>
+      </condition>
+    </compare>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>400</xloc>
+      <yloc>144</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Aborta: falha no download</name>
+    <type>Abort</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <row_threshold>0</row_threshold>
+    <message>Falha ao baixar URL_TXT (HTTP diferente de 200).</message>
+    <always_log_rows>Y</always_log_rows>
+    <abort_option>ABORT_WITH_ERROR</abort_option>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>400</xloc>
+      <yloc>272</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Separa os gols (JavaScript)</name>
+    <type>ScriptValueMod</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <compatible>N</compatible>
+    <optimizationLevel>9</optimizationLevel>
+    <jsScripts>
+      <jsScript>
+        <jsScript_type>0</jsScript_type>
+        <jsScript_name>Parser</jsScript_name>
+        <jsScript_script>var linhas = String(texto).split(/\r?\n/);
+var meses = {Jan:1, Feb:2, Mar:3, Apr:4, May:5, Jun:6, Jul:7, Aug:8, Sep:9, Oct:10, Nov:11, Dec:12};
+var rodada = null, ano = null, mesAnt = null, data = null, jogo = null;
+var saida = [];
+var qtd_jogos = 0, qtd_ignorados = 0;
+
+function pad(n) { return (n &lt; 10 ? '0' : '') + n; }
+function apara(s) { return String(s).replace(/^\s+|\s+$/g, ''); }
+function conta(s, c) { return s.split(c).length - 1; }
+// "Lamine YAMAL" -&gt; "Lamine Yamal" (a fonte destaca sobrenomes em maiúsculas de forma irregular)
+function normaliza(nome) {
+  return apara(nome).replace(/\s+/g, ' ').split(' ').map(function (p) {
+    if (p.length &gt; 1 &amp;&amp; p == p.toUpperCase() &amp;&amp; p != p.toLowerCase()) {
+      return p.split('-').map(function (q) { return q.charAt(0) + q.substring(1).toLowerCase(); }).join('-');
+    }
+    return p;
+  }).join(' ');
+}
+
+for (var i = 0; i &lt; linhas.length; i++) {
+  var l = linhas[i];
+  var m;
+  if ((m = l.match(/^▪.*?(\d+)\s*$/)) != null) { rodada = parseInt(m[1], 10); jogo = null; continue; }
+  if ((m = l.match(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+([A-Z][a-z]{2})\s+(\d{1,2})(?:\s+(\d{4}))?/)) != null) {
+    var mes = meses[m[2]];
+    if (m[4] != null &amp;&amp; m[4] != '') ano = parseInt(m[4], 10);
+    else if (mesAnt != null &amp;&amp; mes &lt; mesAnt) ano = ano + 1;
+    mesAnt = mes;
+    data = ano + '-' + pad(mes) + '-' + pad(parseInt(m[3], 10));
+    continue;
+  }
+  if (l.indexOf("'") &gt;= 0 &amp;&amp; jogo != null &amp;&amp; /^\s/.test(l)) {          // linha de autores dos gols
+    var s = apara(l);
+    if (s.charAt(0) == '(') s = s.substring(1);
+    while (s.charAt(s.length - 1) == ')' &amp;&amp; conta(s, ')') &gt; conta(s, '(')) s = s.substring(0, s.length - 1);
+    var partes = s.split(';');
+    for (var p = 0; p &lt; partes.length; p++) {
+      if (p &gt; 0) jogo.lado = 'V';
+      var itens = partes[p].split(',');
+      for (var k = 0; k &lt; itens.length; k++) {
+        var it = apara(itens[k]);
+        if (it == '') continue;
+        var g = it.match(/^(.*?)\s*(\d+)(?:\+(\d+))?'\s*(?:\((p|pen\.?|og|o\.g\.)\))?$/i);
+        if (g == null) { qtd_ignorados++; continue; }
+        var nome = apara(g[1]) != '' ? normaliza(g[1]) : jogo.ultimo;
+        if (nome == null) { qtd_ignorados++; continue; }
+        jogo.ultimo = nome;
+        var marca = g[4] == null ? '' : String(g[4]).toLowerCase();
+        var tipo = marca.indexOf('o') == 0 ? 'C' : (marca.indexOf('p') == 0 ? 'P' : 'N');
+        jogo.ordem++;
+        saida.push([LIGA, TEMPORADA, rodada, data, jogo.m, jogo.v, jogo.gm, jogo.gv, jogo.lado, nome,
+                    parseInt(g[2], 10), g[3] == null || g[3] == '' ? 0 : parseInt(g[3], 10), tipo, jogo.ordem].join('|'));
+      }
+    }
+    continue;
+  }
+  if ((m = l.match(/^\s+(?:\d{1,2}[.:]\d{2}\s+)?(.+?)\s+(\d+)-(\d+)(?:\s+\(\d+-\d+\))?\s+(.+?)\s*$/)) != null) {
+    var gm = parseInt(m[2], 10), gv = parseInt(m[3], 10);
+    jogo = {m: apara(m[1]), v: apara(m[4]), gm: gm, gv: gv, lado: gm &gt; 0 ? 'M' : 'V', ordem: 0, ultimo: null};
+    qtd_jogos++;
+    continue;
+  }
+  if (/^\s+\S/.test(l)) jogo = null;                                    // jogo sem placar (adiado/agendado)
+}
+var gols_txt = saida.join('#');
+var qtd_gols = saida.length;</jsScript_script>
+      </jsScript>
+    </jsScripts>
+    <fields>
+      <field>
+        <name>gols_txt</name>
+        <rename>gols_txt</rename>
+        <type>String</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>qtd_jogos</name>
+        <rename>qtd_jogos</rename>
+        <type>Integer</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>qtd_ignorados</name>
+        <rename>qtd_ignorados</rename>
+        <type>Integer</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+      <field>
+        <name>qtd_gols</name>
+        <rename>qtd_gols</rename>
+        <type>Integer</type>
+        <length>-1</length>
+        <precision>-1</precision>
+        <replace>N</replace>
+      </field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>528</xloc>
+      <yloc>144</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Leu algum gol?</name>
+    <type>FilterRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <send_true_to>Um gol por linha</send_true_to>
+    <send_false_to>Aborta: nenhum gol lido</send_false_to>
+    <compare>
+      <condition>
+        <negated>N</negated>
+        <leftvalue>qtd_gols</leftvalue>
+        <function>&gt;</function>
+        <rightvalue/>
+        <value>
+          <name>constant</name>
+          <type>Integer</type>
+          <text>0</text>
+          <length>-1</length>
+          <precision>0</precision>
+          <isnull>N</isnull>
+          <mask>####0;-####0</mask>
+        </value>
+      </condition>
+    </compare>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>656</xloc>
+      <yloc>144</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Aborta: nenhum gol lido</name>
+    <type>Abort</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <row_threshold>0</row_threshold>
+    <message>Nenhum gol reconhecido no arquivo: confira URL_TXT ou se o formato do openfootball mudou.</message>
+    <always_log_rows>Y</always_log_rows>
+    <abort_option>ABORT_WITH_ERROR</abort_option>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>656</xloc>
+      <yloc>272</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Um gol por linha</name>
+    <type>SplitFieldToRows3</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <splitfield>gols_txt</splitfield>
+    <delimiter>#</delimiter>
+    <newfield>gol</newfield>
+    <rownum>N</rownum>
+    <rownum_field/>
+    <resetrownumber>Y</resetrownumber>
+    <delimiter_is_regex>N</delimiter_is_regex>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>784</xloc>
+      <yloc>144</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Separa os campos</name>
+    <type>FieldSplitter</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <splitfield>gol</splitfield>
+    <delimiter>|</delimiter>
+    <enclosure/>
+    <escape_string/>
+    <fields>
+      <field>
+        <name>liga</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>String</type>
+        <format></format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+      <field>
+        <name>temporada</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>String</type>
+        <format></format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+      <field>
+        <name>numero_rodada</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>Integer</type>
+        <format>#</format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+      <field>
+        <name>data_jogo</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>Date</type>
+        <format>yyyy-MM-dd</format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+      <field>
+        <name>mandante_fonte</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>String</type>
+        <format></format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+      <field>
+        <name>visitante_fonte</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>String</type>
+        <format></format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+      <field>
+        <name>gols_mandante</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>Integer</type>
+        <format>#</format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+      <field>
+        <name>gols_visitante</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>Integer</type>
+        <format>#</format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+      <field>
+        <name>lado</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>String</type>
+        <format></format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+      <field>
+        <name>jogador</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>String</type>
+        <format></format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+      <field>
+        <name>minuto</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>Integer</type>
+        <format>#</format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+      <field>
+        <name>acrescimo</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>Integer</type>
+        <format>#</format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+      <field>
+        <name>tipo</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>String</type>
+        <format></format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+      <field>
+        <name>ordem</name>
+        <id/>
+        <idrem>N</idrem>
+        <type>Integer</type>
+        <format>#</format>
+        <group/>
+        <decimal/>
+        <currency/>
+        <length>-1</length>
+        <precision>-1</precision>
+        <nullif/>
+        <ifnull/>
+        <trimtype>both</trimtype>
+      </field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>912</xloc>
+      <yloc>144</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Grava staging</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>DWEstudo-Local</connection>
+    <schema>fut</schema>
+    <table>stg_gol</table>
+    <commit>1000</commit>
+    <truncate>Y</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field>
+        <column_name>liga</column_name>
+        <stream_name>liga</stream_name>
+      </field>
+      <field>
+        <column_name>temporada</column_name>
+        <stream_name>temporada</stream_name>
+      </field>
+      <field>
+        <column_name>numero_rodada</column_name>
+        <stream_name>numero_rodada</stream_name>
+      </field>
+      <field>
+        <column_name>data_jogo</column_name>
+        <stream_name>data_jogo</stream_name>
+      </field>
+      <field>
+        <column_name>mandante_fonte</column_name>
+        <stream_name>mandante_fonte</stream_name>
+      </field>
+      <field>
+        <column_name>visitante_fonte</column_name>
+        <stream_name>visitante_fonte</stream_name>
+      </field>
+      <field>
+        <column_name>gols_mandante</column_name>
+        <stream_name>gols_mandante</stream_name>
+      </field>
+      <field>
+        <column_name>gols_visitante</column_name>
+        <stream_name>gols_visitante</stream_name>
+      </field>
+      <field>
+        <column_name>lado</column_name>
+        <stream_name>lado</stream_name>
+      </field>
+      <field>
+        <column_name>jogador</column_name>
+        <stream_name>jogador</stream_name>
+      </field>
+      <field>
+        <column_name>minuto</column_name>
+        <stream_name>minuto</stream_name>
+      </field>
+      <field>
+        <column_name>acrescimo</column_name>
+        <stream_name>acrescimo</stream_name>
+      </field>
+      <field>
+        <column_name>tipo</column_name>
+        <stream_name>tipo</stream_name>
+      </field>
+      <field>
+        <column_name>ordem</column_name>
+        <stream_name>ordem</stream_name>
+      </field>
+    </fields>
+    <attributes/>
+    <cluster_schema/>
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>1040</xloc>
+      <yloc>144</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step_error_handling>
+  </step_error_handling>
+  <slave-step-copy-partition-distribution>
+  </slave-step-copy-partition-distribution>
+  <slave_transformation>N</slave_transformation>
+  <attributes/>
+</transformation>

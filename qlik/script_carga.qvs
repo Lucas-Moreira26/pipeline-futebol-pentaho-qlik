@@ -1,0 +1,180 @@
+///$tab Main
+SET ThousandSep='.';
+SET DecimalSep=',';
+SET MoneyThousandSep='.';
+SET MoneyDecimalSep=',';
+SET MoneyFormat='R$ #.##0,00;-R$ #.##0,00';
+SET TimeFormat='hh:mm:ss';
+SET DateFormat='DD/MM/YYYY';
+SET TimestampFormat='DD/MM/YYYY hh:mm:ss[.fff]';
+SET FirstWeekDay=6;
+SET BrokenWeeks=1;
+SET ReferenceDay=0;
+SET FirstMonthOfYear=1;
+SET CollationLocale='pt-BR';
+SET MonthNames='jan;fev;mar;abr;mai;jun;jul;ago;set;out;nov;dez';
+SET LongMonthNames='janeiro;fevereiro;março;abril;maio;junho;julho;agosto;setembro;outubro;novembro;dezembro';
+SET DayNames='seg;ter;qua;qui;sex;sáb;dom';
+SET LongDayNames='segunda-feira;terça-feira;quarta-feira;quinta-feira;sexta-feira;sábado;domingo';
+
+// Estudo: modelo estrela de futebol carregado do banco DWEstudo (SQL Server), esquema fut.
+// Fonte original dos dados: openfootball (carga feita pelo Pentaho: job_carga_futebol e job_carga_gols).
+//
+// O app mostra UMA liga/temporada: a que tem os dados completos (placar + autores dos gols).
+// O banco guarda as demais ligas; para trocar, altere as duas variáveis abaixo e recarregue.
+SET vLiga      = 'es.1';      // código da liga (dim_liga.cod_liga)
+SET vTemporada = '2025-26';   // temporada (dim_temporada.cod_temporada)
+
+LET vConexao = 'DWEstudo_Local';   // nome da conexão de dados no Qlik
+LIB CONNECT TO '$(vConexao)';
+
+// Filtro comum: jogos da liga/temporada escolhida
+SET vFiltroJogo = 'EXISTS (SELECT 1 FROM DWEstudo.fut.dim_liga l, DWEstudo.fut.dim_temporada t WHERE l.sk_liga = f.sk_liga AND t.sk_temporada = f.sk_temporada AND l.cod_liga = ''$(vLiga)'' AND t.cod_temporada = ''$(vTemporada)'')';
+
+///$tab Fato
+// Um registro por jogo. As chaves sk_* ligam às dimensões.
+Jogos:
+LOAD
+    sk_jogo,
+    sk_liga,
+    sk_temporada,
+    sk_data,
+    sk_time_mandante,
+    sk_time_visitante,
+    rodada                                   AS [Rodada],
+    numero_rodada                            AS [Nº Rodada],
+    hora                                     AS [Hora],
+    situacao                                 AS [Situação],
+    Pick(Match(resultado, 'M', 'E', 'V'), 'Vitória mandante', 'Empate', 'Vitória visitante') AS [Resultado],
+    gols_mandante                            AS [Gols Mandante],
+    gols_visitante                           AS [Gols Visitante],
+    gols_mandante_1t                         AS [Gols Mandante 1º Tempo],
+    gols_visitante_1t                        AS [Gols Visitante 1º Tempo],
+    total_gols                               AS [Total Gols],
+    If(situacao = 'REALIZADO', 1, 0)         AS [Jogo Realizado],
+    // virada: quem perdia no intervalo venceu o jogo
+    If((gols_mandante_1t < gols_visitante_1t and gols_mandante > gols_visitante)
+       or (gols_mandante_1t > gols_visitante_1t and gols_mandante < gols_visitante), 1, 0) AS [Virada],
+    dt_atualizacao                           AS [Atualizado em];
+SQL SELECT f.sk_jogo, f.sk_liga, f.sk_temporada, f.sk_data, f.sk_time_mandante, f.sk_time_visitante,
+       f.rodada, f.numero_rodada, f.hora, f.situacao, f.resultado,
+       f.gols_mandante, f.gols_visitante, f.gols_mandante_1t, f.gols_visitante_1t, f.total_gols, f.dt_atualizacao
+  FROM DWEstudo.fut.fato_jogo f
+ WHERE $(vFiltroJogo);
+
+///$tab Dimensoes
+Liga:
+LOAD sk_liga, cod_liga AS [Cód. Liga], nome_liga AS [Liga], pais AS [País], divisao AS [Divisão];
+SQL SELECT sk_liga, cod_liga, nome_liga, pais, divisao FROM DWEstudo.fut.dim_liga WHERE cod_liga = '$(vLiga)';
+
+Temporada:
+LOAD sk_temporada, cod_temporada AS [Temporada], ano_inicio AS [Ano Início], ano_fim AS [Ano Fim];
+SQL SELECT sk_temporada, cod_temporada, ano_inicio, ano_fim FROM DWEstudo.fut.dim_temporada
+ WHERE cod_temporada = '$(vTemporada)';
+
+// Mesma dim_time em dois papéis (role-playing): mandante e visitante. Só os times que aparecem nos jogos.
+Mandante:
+LOAD sk_time AS sk_time_mandante, nome_time AS [Mandante]
+WHERE Exists(sk_time_mandante, sk_time);
+SQL SELECT sk_time, nome_time FROM DWEstudo.fut.dim_time;
+
+Visitante:
+LOAD sk_time AS sk_time_visitante, nome_time AS [Visitante]
+WHERE Exists(sk_time_visitante, sk_time);
+SQL SELECT sk_time, nome_time FROM DWEstudo.fut.dim_time;
+
+// Calendário: só as datas que têm jogo.
+Calendario:
+LOAD
+    sk_data,
+    Date(data)                                AS [Data],
+    ano                                       AS [Ano],
+    Dual(Capitalize(nome_mes), mes)           AS [Mês],
+    Dual(Capitalize(nome_mes) & '/' & ano, ano * 100 + mes) AS [Mês/Ano],
+    'T' & trimestre                           AS [Trimestre],
+    Dual(Capitalize(nome_dia_semana), dia_semana) AS [Dia da Semana],
+    If(fim_de_semana, 'Sim', 'Não')           AS [Fim de Semana]
+WHERE Exists(sk_data);
+SQL SELECT d.sk_data, d.data, d.ano, d.mes, d.nome_mes, d.trimestre, d.dia_semana, d.nome_dia_semana,
+       CAST(d.fim_de_semana AS int) AS fim_de_semana
+  FROM DWEstudo.fut.dim_data d;
+
+///$tab Visao_por_time
+// Cada jogo visto pelos dois times (2 linhas por jogo), para classificação e análises por time.
+TimeNoJogo:
+LOAD
+    sk_jogo,
+    nome_time                                 AS [Time],
+    mando                                     AS [Mando],
+    sk_jogo & '|' & nome_time                 AS [%JogoTime],     // liga com os gols marcados pelo time no jogo
+    gols_pro                                  AS [Gols Pró],
+    gols_contra                               AS [Gols Contra],
+    pontos                                    AS [Pontos],
+    Pick(Match(pontos, 3, 1, 0), 'Vitória', 'Empate', 'Derrota') AS [Resultado do Time];
+SQL SELECT f.sk_jogo, t.nome_time, 'Casa' AS mando,
+       f.gols_mandante AS gols_pro, f.gols_visitante AS gols_contra, f.pontos_mandante AS pontos
+  FROM DWEstudo.fut.fato_jogo f JOIN DWEstudo.fut.dim_time t ON t.sk_time = f.sk_time_mandante
+ WHERE f.situacao = 'REALIZADO' AND $(vFiltroJogo)
+UNION ALL
+SELECT f.sk_jogo, t.nome_time, 'Fora',
+       f.gols_visitante, f.gols_mandante, f.pontos_visitante
+  FROM DWEstudo.fut.fato_jogo f JOIN DWEstudo.fut.dim_time t ON t.sk_time = f.sk_time_visitante
+ WHERE f.situacao = 'REALIZADO' AND $(vFiltroJogo);
+
+///$tab Gols
+// Um registro por gol (autor e minuto). Fonte: openfootball .txt -> job_carga_gols -> fut.vw_gol_detalhe.
+// Liga em TimeNoJogo pelo time que ganhou o gol (no gol contra o autor é do outro time).
+// Selecionar um Time filtra os gols A FAVOR dele; [Time do Jogador] é o clube do autor.
+Gols:
+LOAD
+    sk_gol,
+    sk_jogo & '|' & time_beneficiado          AS [%JogoTime],
+    nome_jogador                              AS [Jogador],
+    time_jogador                              AS [Time do Jogador],
+    Dual(minuto & If(acrescimo > 0, '+' & acrescimo) & '''', minuto_ordenacao) AS [Minuto do Gol],
+    minuto                                    AS [Minuto],
+    Pick(Match(tipo_gol, 'NORMAL', 'PENALTI', 'CONTRA'), 'Bola rolando', 'Pênalti', 'Contra') AS [Tipo de Gol],
+    periodo                                   AS [Período do Gol],
+    Dual(Pick(faixa_minuto, '1-15', '16-30', '31-45', '45+', '46-60', '61-75', '76-90', '90+'), faixa_minuto) AS [Faixa de Minuto],
+    If(tipo_gol <> 'CONTRA', 1, 0)            AS [Gol do Jogador],   // conta para a artilharia
+    If(tipo_gol = 'PENALTI', 1, 0)            AS [Gol de Pênalti],
+    gol_vitoria                               AS [Gol da Vitória],
+    primeiro_gol                              AS [Primeiro Gol do Jogo],
+    If(acrescimo > 0, 1, 0)                   AS [Gol nos Acréscimos];
+SQL SELECT g.sk_gol, g.sk_jogo, g.nome_jogador, g.time_beneficiado, g.time_jogador, g.minuto, g.acrescimo,
+       g.minuto_ordenacao, g.tipo_gol, g.periodo, g.faixa_minuto, g.gol_vitoria, g.primeiro_gol
+  FROM DWEstudo.fut.vw_gol_detalhe g
+  JOIN DWEstudo.fut.fato_jogo f ON f.sk_jogo = g.sk_jogo
+ WHERE $(vFiltroJogo);
+
+///$tab Log_carga
+// Histórico das cargas do Pentaho (tabelas isoladas, sem ligação com o modelo).
+LogCarga:
+LOAD
+    id_carga                AS [Log Id],
+    liga                    AS [Log Liga],
+    temporada               AS [Log Temporada],
+    dt_inicio               AS [Log Início],
+    dt_fim                  AS [Log Fim],
+    status                  AS [Log Status],
+    jogos_inseridos         AS [Log Inseridos],
+    jogos_atualizados       AS [Log Atualizados],
+    jogos_total             AS [Log Total Jogos];
+SQL SELECT id_carga, liga, temporada, dt_inicio, dt_fim, status, jogos_inseridos, jogos_atualizados, jogos_total
+  FROM DWEstudo.fut.log_carga
+ WHERE liga = '$(vLiga)' AND temporada = '$(vTemporada)';
+
+LogCargaGols:
+LOAD
+    id_carga                AS [Log Gols Id],
+    dt_inicio               AS [Log Gols Início],
+    status                  AS [Log Gols Status],
+    gols_inseridos          AS [Log Gols Inseridos],
+    gols_atualizados        AS [Log Gols Atualizados],
+    gols_total              AS [Log Gols Total],
+    jogos_divergentes       AS [Log Gols Jogos Divergentes];
+SQL SELECT id_carga, dt_inicio, status, gols_inseridos, gols_atualizados, gols_total, jogos_divergentes
+  FROM DWEstudo.fut.log_carga_gols
+ WHERE liga = '$(vLiga)' AND temporada = '$(vTemporada)';
+
+DisConnect;

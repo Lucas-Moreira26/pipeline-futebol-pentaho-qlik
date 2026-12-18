@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<job>
+  <name>job_carga_gols</name>
+  <description>Carga de gols por jogador (staging + procedure de carga)</description>
+  <extended_description>Carga de gols por jogador (artilharia) - openfootball .txt -&gt; fut.stg_gol -&gt; fut.sp_carga_gols.
+A procedure monta o de-para de times, insere jogadores novos, faz MERGE na fut.fato_gol e grava
+fut.log_carga_gols (ela mesma registra erro de de-para). Pré-requisito: job_carga_futebol da mesma liga/temporada.</extended_description>
+  <job_version/>
+  <directory>/jobs</directory>
+  <parameters>
+    <parameter>
+      <name>LIGA</name>
+      <default_value>es.1</default_value>
+      <description>Código da liga (igual ao usado no job_carga_futebol)</description>
+    </parameter>
+    <parameter>
+      <name>TEMPORADA</name>
+      <default_value>2025-26</default_value>
+      <description>Temporada (igual ao usado no job_carga_futebol)</description>
+    </parameter>
+    <parameter>
+      <name>URL_TXT</name>
+      <default_value>https://raw.githubusercontent.com/openfootball/espana/master/2025-26/1-liga.txt</default_value>
+      <description>Arquivo .txt do openfootball com os autores dos gols</description>
+    </parameter>
+  </parameters>
+  <slaveservers>
+  </slaveservers>
+  <pass_batchid>N</pass_batchid>
+  <shared_objects_file/>
+  <entries>
+    <entry>
+      <name>Start</name>
+      <description/>
+      <type>SPECIAL</type>
+      <attributes/>
+      <start>Y</start>
+      <dummy>N</dummy>
+      <repeat>N</repeat>
+      <schedulerType>0</schedulerType>
+      <intervalSeconds>0</intervalSeconds>
+      <intervalMinutes>60</intervalMinutes>
+      <hour>12</hour>
+      <minutes>0</minutes>
+      <weekDay>1</weekDay>
+      <DayOfMonth>1</DayOfMonth>
+      <parallel>N</parallel>
+      <draw>Y</draw>
+      <nr>0</nr>
+      <xloc>48</xloc>
+      <yloc>160</yloc>
+      <attributes_kjc/>
+    </entry>
+    <entry>
+      <name>1. Staging dos gols</name>
+      <description/>
+      <type>TRANS</type>
+      <attributes/>
+      <specification_method>rep_name</specification_method>
+      <trans_object_id/>
+      <filename/>
+      <transname>fut_04_gols_staging</transname>
+      <directory>/transformacoes</directory>
+      <arg_from_previous>N</arg_from_previous>
+      <params_from_previous>N</params_from_previous>
+      <exec_per_row>N</exec_per_row>
+      <clear_rows>N</clear_rows>
+      <clear_files>N</clear_files>
+      <set_logfile>N</set_logfile>
+      <logfile/>
+      <logext/>
+      <add_date>N</add_date>
+      <add_time>N</add_time>
+      <loglevel>Basic</loglevel>
+      <cluster>N</cluster>
+      <slave_server_name/>
+      <set_append_logfile>N</set_append_logfile>
+      <wait_until_finished>Y</wait_until_finished>
+      <follow_abort_remote>N</follow_abort_remote>
+      <create_parent_folder>N</create_parent_folder>
+      <logging_remote_work>N</logging_remote_work>
+      <run_configuration>Pentaho local</run_configuration>
+      <suppress_result_data>N</suppress_result_data>
+      <parameters>
+        <pass_all_parameters>Y</pass_all_parameters>
+      </parameters>
+      <parallel>N</parallel>
+      <draw>Y</draw>
+      <nr>0</nr>
+      <xloc>208</xloc>
+      <yloc>160</yloc>
+      <attributes_kjc/>
+    </entry>
+    <entry>
+      <name>2. Carga (sp_carga_gols)</name>
+      <description/>
+      <type>SQL</type>
+      <attributes/>
+      <sql>EXEC fut.sp_carga_gols @liga = '${LIGA}', @temporada = '${TEMPORADA}';</sql>
+      <useVariableSubstitution>T</useVariableSubstitution>
+      <sqlfromfile>F</sqlfromfile>
+      <sqlfilename/>
+      <sendOneStatement>T</sendOneStatement>
+      <connection>DWEstudo-Local</connection>
+      <parallel>N</parallel>
+      <draw>Y</draw>
+      <nr>0</nr>
+      <xloc>400</xloc>
+      <yloc>160</yloc>
+      <attributes_kjc/>
+    </entry>
+    <entry>
+      <name>Sucesso</name>
+      <description/>
+      <type>SUCCESS</type>
+      <attributes/>
+      <parallel>N</parallel>
+      <draw>Y</draw>
+      <nr>0</nr>
+      <xloc>576</xloc>
+      <yloc>160</yloc>
+      <attributes_kjc/>
+    </entry>
+    <entry>
+      <name>Log: erro na staging</name>
+      <description/>
+      <type>SQL</type>
+      <attributes/>
+      <sql>INSERT INTO fut.log_carga_gols (liga, temporada, dt_fim, status, mensagem)
+VALUES ('${LIGA}', '${TEMPORADA}', SYSDATETIME(), 'ERRO', N'Falha na staging (download/leitura do .txt). Veja o log do Pentaho.');</sql>
+      <useVariableSubstitution>T</useVariableSubstitution>
+      <sqlfromfile>F</sqlfromfile>
+      <sqlfilename/>
+      <sendOneStatement>T</sendOneStatement>
+      <connection>DWEstudo-Local</connection>
+      <parallel>N</parallel>
+      <draw>Y</draw>
+      <nr>0</nr>
+      <xloc>208</xloc>
+      <yloc>304</yloc>
+      <attributes_kjc/>
+    </entry>
+    <entry>
+      <name>Aborta</name>
+      <description/>
+      <type>ABORT</type>
+      <attributes/>
+      <message>Falha na carga de gols (${LIGA} ${TEMPORADA}). Veja o log e fut.log_carga_gols.</message>
+      <parallel>N</parallel>
+      <draw>Y</draw>
+      <nr>0</nr>
+      <xloc>400</xloc>
+      <yloc>304</yloc>
+      <attributes_kjc/>
+    </entry>
+  </entries>
+  <hops>
+    <hop>
+      <from>Start</from>
+      <to>1. Staging dos gols</to>
+      <from_nr>0</from_nr>
+      <to_nr>0</to_nr>
+      <enabled>Y</enabled>
+      <evaluation>Y</evaluation>
+      <unconditional>Y</unconditional>
+    </hop>
+    <hop>
+      <from>1. Staging dos gols</from>
+      <to>2. Carga (sp_carga_gols)</to>
+      <from_nr>0</from_nr>
+      <to_nr>0</to_nr>
+      <enabled>Y</enabled>
+      <evaluation>Y</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>2. Carga (sp_carga_gols)</from>
+      <to>Sucesso</to>
+      <from_nr>0</from_nr>
+      <to_nr>0</to_nr>
+      <enabled>Y</enabled>
+      <evaluation>Y</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>1. Staging dos gols</from>
+      <to>Log: erro na staging</to>
+      <from_nr>0</from_nr>
+      <to_nr>0</to_nr>
+      <enabled>Y</enabled>
+      <evaluation>N</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>Log: erro na staging</from>
+      <to>Aborta</to>
+      <from_nr>0</from_nr>
+      <to_nr>0</to_nr>
+      <enabled>Y</enabled>
+      <evaluation>Y</evaluation>
+      <unconditional>Y</unconditional>
+    </hop>
+    <hop>
+      <from>2. Carga (sp_carga_gols)</from>
+      <to>Aborta</to>
+      <from_nr>0</from_nr>
+      <to_nr>0</to_nr>
+      <enabled>Y</enabled>
+      <evaluation>N</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+  </hops>
+  <notepads>
+    <notepad>
+      <note>Carga de gols por jogador (artilharia) - openfootball .txt -&gt; fut.stg_gol -&gt; fut.sp_carga_gols.
+A procedure monta o de-para de times, insere jogadores novos, faz MERGE na fut.fato_gol e grava
+fut.log_carga_gols (ela mesma registra erro de de-para). Pré-requisito: job_carga_futebol da mesma liga/temporada.</note>
+      <xloc>48</xloc>
+      <yloc>16</yloc>
+      <width>640</width>
+      <heigth>60</heigth>
+      <fontname/>
+      <fontsize>-1</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>0</fontcolorred>
+      <fontcolorgreen>0</fontcolorgreen>
+      <fontcolorblue>0</fontcolorblue>
+      <backgroundcolorred>255</backgroundcolorred>
+      <backgroundcolorgreen>205</backgroundcolorgreen>
+      <backgroundcolorblue>112</backgroundcolorblue>
+      <bordercolorred>100</bordercolorred>
+      <bordercolorgreen>100</bordercolorgreen>
+      <bordercolorblue>100</bordercolorblue>
+      <drawshadow>Y</drawshadow>
+    </notepad>
+  </notepads>
+  <attributes/>
+</job>
